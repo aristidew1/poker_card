@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'create_game_screen.dart';
@@ -85,12 +86,38 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 28),
-            ElevatedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const CreateGameScreen(),
+            if (kIsWeb) ...<Widget>[
+              Card(
+                color: Theme.of(
+                  context,
+                ).colorScheme.secondary.withValues(alpha: 0.12),
+                child: const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(Icons.info_outline_rounded, color: Colors.amber),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Version Web cliente : créez la table depuis l’app Android ou iOS. Les navigateurs ne peuvent pas héberger le serveur local.',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(height: 14),
+            ],
+            ElevatedButton.icon(
+              onPressed: kIsWeb
+                  ? null
+                  : () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CreateGameScreen(),
+                      ),
+                    ),
               icon: const Icon(Icons.add_circle_outline),
               label: const Text('CRÉER UNE PARTIE'),
             ),
@@ -109,15 +136,21 @@ class HomeScreen extends StatelessWidget {
               label: const Text('REJOINDRE UNE PARTIE'),
             ),
             const SizedBox(height: 24),
-            const Row(
+            Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                Icon(Icons.wifi_off_rounded, size: 16, color: Colors.white38),
-                SizedBox(width: 7),
+                Icon(
+                  kIsWeb ? Icons.language_rounded : Icons.wifi_off_rounded,
+                  size: 16,
+                  color: Colors.white38,
+                ),
+                const SizedBox(width: 7),
                 Flexible(
                   child: Text(
-                    'Aucune connexion Internet requise',
-                    style: TextStyle(color: Colors.white38),
+                    kIsWeb
+                        ? 'Client Web hébergé sur Vercel'
+                        : 'Aucune connexion Internet requise',
+                    style: const TextStyle(color: Colors.white38),
                   ),
                 ),
               ],

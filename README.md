@@ -57,6 +57,12 @@ flutter pub get
 flutter run
 ```
 
+Pour lancer la cible Web localement :
+
+```sh
+flutter run -d chrome
+```
+
 Les téléphones doivent être connectés au même réseau local. Sur le Host,
 choisir **Créer une partie** ; sur les autres appareils, scanner le QR code ou
 saisir le code sous la forme `192.168.1.42:8765/A7F4`.
@@ -91,3 +97,24 @@ Le `GameService` détient l'état complet. Le serveur ne sérialise jamais cet
 état brut : il appelle `snapshotFor(playerId)` pour produire une vue contenant
 uniquement les cartes privées du destinataire et les cartes explicitement
 révélées.
+
+## Déploiement Vercel
+
+Le dépôt contient une cible Flutter Web et un `vercel.json` complet. Dans
+Vercel, importez le dépôt avec le preset **Other** : le script de build installe
+Flutter 3.44.8, exécute `flutter build web --release`, puis publie `build/web`.
+Aucune variable d'environnement n'est requise.
+
+La configuration peut également être vérifiée localement :
+
+```sh
+bash scripts/vercel-build.sh
+```
+
+La version Web est un client statique. La création d'une table reste réservée
+aux applications Android et iOS, car un navigateur ne peut pas ouvrir le
+serveur HTTP/WebSocket local utilisé par le Host. De plus, une page Vercel en
+HTTPS ne peut rejoindre qu'un endpoint WebSocket sécurisé (`wss://`) ; le Host
+mobile actuel expose `ws://` sur le Wi-Fi local. L'interface Web signale cette
+limitation au lieu d'échouer à la compilation ou de proposer la création d'une
+table impossible.
