@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+
+import '../models/table_connection.dart';
+import '../services/client_connection.dart';
+import 'qr_scanner_screen.dart';
+import 'session_screen.dart';
+
+class JoinGameScreen extends StatefulWidget {
+  const JoinGameScreen({super.key});
+
+  @override
+  State<JoinGameScreen> createState() => _JoinGameScreenState();
+}
+
+class _JoinGameScreenState extends State<JoinGameScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _codeController = TextEditingController();
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scan() async {
+    final raw = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const QrScannerScreen()),
+    );
+    if (raw == null || !mounted) return;
+    final info = TableConnectionInfo.parse(raw);
+    setState(() => _codeController.text = info.manualCode);
+  }
+
+  Future<void> _join() async {
+    if (!_formKey.currentState!.validate() || _loading) return;
+    late final TableConnectionInfo info;
+    try {
+      info = TableConnectionInfo.parse(_codeController.text);
+    } on FormatException catch (error) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+      return;
+    }
+    setState(() => _loading = true);
+    final client = ClientConnection(
+      info: info,
+      playerName: _nameController.text.trim(),
+    );
+    try {
+      await client.connect();
+      if (!mounted) {
+        client.dispose();
+        return;
+      }
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => SessionScreen.client(client)),
+      );
+    } on Object catch (error) {
+      client.dispose();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Connexion impossible : $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Rejoindre une partie')),
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              TextFormField(
+                controller: _nameController,
+                maxLength: 24,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Saisissez un pseudo.'
+                    : null,
+                decoration: const InputDecoration(
+                  labelText: 'Votre pseudo',
+                  hintText: 'Ex. Lucas',
+                  prefixIcon: Icon(Icons.person_outline),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _codeController,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Scannez ou saisissez le code.'
+                    : null,
+                decoration: const InputDecoration(
+                  labelText: 'Code de connexion',
+                  hintText: '192.168.1.42:8765/A7F4',
+                  prefixIcon: Icon(Icons.lan_outlined),
+                ),
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: _loading ? null : _scan,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('SCANNER LE QR CODE'),
+              ),
+              const SizedBox(height: 32),
+              ElevatedButton(
+                onPressed: _loading ? null : _join,
+                child: _loading
+                    ? const SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('REJOINDRE LA TABLE'),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Les deux téléphones doivent être connectés au même Wi-Fi ou hotspot.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white54),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}

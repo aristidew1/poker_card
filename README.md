@@ -1,0 +1,93 @@
+# Local Poker
+
+Application Flutter de croupier Texas Hold'em et Tarot français en réseau local. Un téléphone
+héberge la table et les autres le rejoignent directement en Wi-Fi ou via un
+hotspot, sans backend ni connexion Internet.
+
+## Fonctionnalités
+
+- choix du jeu à la création : Texas Hold'em ou Tarot français ;
+- Host joueur ou uniquement croupier, sans cartes dans ce second mode ;
+- Hold'em de 2 à 10 joueurs et Tarot de 3 à 5 joueurs ;
+- connexion par QR code ou code manuel ;
+- serveur WebSocket embarqué sur le téléphone Host ;
+- deck de 52 cartes, distribution, burn cards, flop, turn et river ;
+- deck de Tarot de 78 cartes, donne par paquets de trois et chien de 3 ou 6 cartes ;
+- Dealer aléatoire puis rotation automatique, avec correction manuelle ;
+- positions Small Blind et Big Blind affichées automatiquement, y compris en heads-up ;
+- trois modes au Hold'em : cartes seules, jetons seuls, ou cartes + jetons ;
+- gestion facultative des jetons : tapis initial et blinds configurables ;
+- tours de mise autoritaires avec check, call, raise, fold et all-in ;
+- calcul des pots principal/secondaires et des gains ;
+- évaluation automatique des mains et partage des pots en mode cartes + jetons ;
+- déclaration individuelle des gagnants en mode jetons seuls, sans attribution par le Host ;
+- état personnalisé par client : aucune carte privée adverse n'est transmise ;
+- cartes personnelles masquées par défaut, remasquage manuel, à chaque main et en arrière-plan ;
+- révélation volontaire et révélation globale uniquement au showdown ;
+- reconnexion par `playerId` et `sessionToken` persistants ;
+- suppression différée d'un joueur déconnecté pendant une main ;
+- interface sombre adaptée au portrait, Android et iOS préparés.
+
+En mode **cartes + jetons**, le Host calcule automatiquement la meilleure main
+de cinq cartes parmi les sept disponibles, départage les égalités et verse les
+pots principal et secondaires. En mode **jetons seuls**, les cartes restent
+physiques : chaque joueur éligible indique sur son téléphone s'il gagne le pot,
+puis le serveur le partage automatiquement entre les déclarants.
+
+## Mélange et ordre de distribution
+
+Avant chaque main, le Host recrée le paquet complet puis utilise
+`List.shuffle(Random.secure())`. Lui seul conserve le paquet. Au Hold'em, la
+donne commence au premier joueur assis à gauche du Dealer et continue dans
+l'ordre des sièges : une carte par joueur, puis un deuxième tour identique. Le
+flop, la turn et la river brûlent chacun une carte avant de tirer respectivement
+3, 1 et 1 cartes. `draw()` retire toujours la carte du paquet, ce qui empêche
+tout doublon.
+
+Au Tarot, la donne commence également à gauche du donneur, par paquets de trois,
+avec les cartes du chien intercalées régulièrement (6 cartes à 3/4 joueurs,
+3 cartes à 5 joueurs).
+
+## Lancer le projet
+
+Flutter stable 3.44 ou plus récent est recommandé.
+
+```sh
+flutter pub get
+flutter run
+```
+
+Les téléphones doivent être connectés au même réseau local. Sur le Host,
+choisir **Créer une partie** ; sur les autres appareils, scanner le QR code ou
+saisir le code sous la forme `192.168.1.42:8765/A7F4`.
+
+## Vérifications
+
+```sh
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+Les tests couvrent notamment les decks de 52 et 78 cartes, les distributions
+Tarot à 3, 4 et 5 joueurs, le mode croupier seul, la distribution à 10 joueurs,
+le board, les trois burn cards, les blinds, les relances, les folds, les all-ins,
+les side pots, l'évaluation des mains, les transitions, la rotation du Dealer, la
+confidentialité des états, les sessions de reconnexion et une connexion
+WebSocket réelle sur loopback.
+
+## Architecture
+
+```text
+lib/
+  core/network/       protocole typé
+  models/             cartes, joueurs, snapshots et connexion QR
+  services/           deck, moteur autoritaire, serveur et client
+  screens/            accueil, création, connexion, scan et session
+  widgets/            cartes, board, joueurs et état réseau
+```
+
+Le `GameService` détient l'état complet. Le serveur ne sérialise jamais cet
+état brut : il appelle `snapshotFor(playerId)` pour produire une vue contenant
+uniquement les cartes privées du destinataire et les cartes explicitement
+révélées.
